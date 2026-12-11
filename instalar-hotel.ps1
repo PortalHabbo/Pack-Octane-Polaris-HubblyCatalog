@@ -585,7 +585,20 @@ $furniPath = Fwd (Join-Path $HotelFiles $FurniJson)
 $badgePath = Fwd (Join-Path $HotelFiles 'badgeparts')
 Sql "UPDATE emulator_settings SET value='$furniPath' WHERE ``key``='items.furnidata.path';" | Out-Null
 Sql "UPDATE emulator_settings SET value='$badgePath' WHERE ``key``='imager.location.badgeparts';" | Out-Null
-Ok 'Caminhos do furnidata e dos emblemas gravados no banco'
+if (Table-Exists 'hotelview_landing_settings') {
+    # hotel view: só preenche o que estiver vazio ou apontando para c_images (não mexe no que você personalizou)
+    $hv = '/hotel-files/images/reception'
+    Sql @"
+INSERT IGNORE INTO hotelview_landing_settings (id) VALUES (1);
+UPDATE hotelview_landing_settings SET
+  background_url = IF(background_url = '' OR background_url LIKE '%c_images%', '$hv/stretch_blue.png', background_url),
+  left_url       = IF(left_url       = '' OR left_url       LIKE '%c_images%', '$hv/ts.png',           left_url),
+  right_url      = IF(right_url      = '' OR right_url      LIKE '%c_images%', '$hv/US_right.png',     right_url),
+  drape_url      = IF(drape_url      = '' OR drape_url      LIKE '%c_images%', '$hv/drape.png',        drape_url)
+WHERE id = 1;
+"@ | Out-Null
+}
+Ok 'Caminhos do furnidata, dos emblemas e do hotel view gravados no banco'
 
 # Textos em português e efeitos (nitro-converter)
 $conv = Join-Path $HotelDir 'nitro-converter'
@@ -633,6 +646,9 @@ Set-JsoncValue $server 'external.texts.url'        '["${gamedata.url}/ExternalTe
 Set-JsoncValue $server 'preload.assets.urls'       '[]'
 Set-JsoncValue $server 'badge.asset.grouparts.url' (J '${asset.url}/badgeparts/badgepart_%part%.png')
 Set-JsoncValue $server 'habbopages.url'            (J '/client/nitro/habbopages/')
+# tela de login/recepção: as imagens vêm em images/reception (Assets do Polaris), não em c_images/reception
+$srvText = [IO.File]::ReadAllText($server).Replace('${asset.url}/c_images/reception/', '${images.url}/reception/')
+[IO.File]::WriteAllText($server, $srvText, (New-Object Text.UTF8Encoding($false)))
 
 $hotel = Join-Path $cfgDir 'config\hotel.jsonc'
 Set-JsoncValue $hotel 'avatar.actions.url'      (J "`${gamedata.url}/$ActionsJson`?t=%timestamp%")
@@ -642,6 +658,12 @@ Set-JsoncValue $hotel 'avatar.effectmap.url'    (J '${gamedata.url}/EffectMap.js
 Set-JsoncValue $hotel 'avatar.asset.url'        (J '${asset.url}/figure/%libname%.nitro')
 Set-JsoncValue $hotel 'avatar.asset.effect.url' (J '${asset.url}/bundled/effect/%libname%.nitro')
 Set-JsoncValue $hotel 'cursed_dragon_adoption.button.enabled' 'false'
+# moeda sazonal 105 não tem ícone nos Assets; só entra na carteira se o ícone existir
+if (Test-Path (Join-Path $HotelFiles 'images\wallet\105.png')) {
+    Set-JsoncValue $hotel 'system.currency.types' '[-1, 0, 5, 105, 1001]'
+} else {
+    Set-JsoncValue $hotel 'system.currency.types' '[-1, 0, 5, 1001]'
+}
 
 Set-JsoncValue (Join-Path $cfgDir 'config\features.jsonc') 'habbicons.asset.root' (J '/client/nitro/habbicons')
 
@@ -682,30 +704,66 @@ Ok "CMS compilado em $CmsDir"
 
 # ---------------------------------------------------------------- 10. atalho
 Step 'Criando o atalho para ligar o hotel'
-$shell = if (Get-Command pwsh -ErrorAction SilentlyContinue) { 'pwsh' } else { 'powershell' }
-$starter = Join-Path $HotelDir 'iniciar-hotel.ps1'
-$starterText = @"
-# Liga o hotel: Polaris e Octane CMS (o MariaDB roda como serviço do Windows)
-function Test-Port([int]`$p) { `$c = New-Object Net.Sockets.TcpClient; try { `$i = `$c.BeginConnect('127.0.0.1', `$p, `$null, `$null); return (`$i.AsyncWaitHandle.WaitOne(500) -and `$c.Connected) } catch { return `$false } finally { `$c.Close() } }
-if (-not (Test-Port 3306)) { Start-Service MariaDB -ErrorAction SilentlyContinue; Start-Sleep -Seconds 3 }
-if (-not (Test-Port 3306)) { Write-Host 'O MariaDB não está rodando (serviço MariaDB).' -ForegroundColor Yellow; Read-Host 'Enter para sair'; exit }
-if (-not (Test-Port 3000)) {
-    Start-Process $shell -ArgumentList '-NoExit', '-Command', '`$Host.UI.RawUI.WindowTitle = ''Polaris''; Set-Location ''$($jar.DirectoryName)''; java -jar ''$($jar.Name)'''
-    Write-Host 'Aguardando o Polaris carregar...'
-    while (-not (Test-Port 3000)) { Start-Sleep -Seconds 2 }
-}
-if (-not (Test-Port $CmsPort)) {
-    Start-Process $shell -ArgumentList '-NoExit', '-Command', '`$Host.UI.RawUI.WindowTitle = ''Octane CMS''; Set-Location ''$CmsDir''; node --env-file=.env build'
-    while (-not (Test-Port $CmsPort)) { Start-Sleep -Seconds 1 }
-}
-Start-Process '$Site'
-"@
-[IO.File]::WriteAllText($starter, $starterText, (New-Object Text.UTF8Encoding($true)))
+$starter = Join-Path $HotelDir 'iniciar-hotel.bat'
+$batLines = @(
+    '@echo off'
+    'title PortalHabbo - Iniciar hotel'
+    'echo.'
+    'echo   PortalHabbo - ligando o hotel (Polaris + Octane CMS)'
+    'echo.'
+    ''
+    'rem ---- MariaDB (servico do Windows)'
+    'call :porta 3306 || net start MariaDB >nul 2>&1'
+    'call :porta 3306 || timeout /t 3 /nobreak >nul'
+    'call :porta 3306 || (echo [ERRO] O MariaDB nao esta rodando. Ligue o servico MariaDB ou abra este arquivo como administrador. & pause & exit /b 1)'
+    'echo   [OK] MariaDB'
+    ''
+    'rem ---- Polaris'
+    'call :porta 3000 && goto cms'
+    'echo   ..   Ligando o Polaris (aguarde ele carregar)...'
+    ('start "Polaris" /D "{0}" cmd /k java -jar "{1}"' -f $jar.DirectoryName, $jar.Name)
+    ':espera_polaris'
+    'timeout /t 2 /nobreak >nul'
+    'call :porta 3000 || goto espera_polaris'
+    ':cms'
+    'echo   [OK] Polaris'
+    ''
+    'rem ---- Octane CMS'
+    ('call :porta {0} && goto abrir' -f $CmsPort)
+    'echo   ..   Ligando o Octane CMS...'
+    ('start "Octane CMS" /D "{0}" cmd /k node --env-file=.env build' -f $CmsDir)
+    ':espera_cms'
+    'timeout /t 1 /nobreak >nul'
+    ('call :porta {0} || goto espera_cms' -f $CmsPort)
+    ':abrir'
+    'echo   [OK] Octane CMS'
+    ('start "" {0}' -f $Site)
+    'exit /b 0'
+    ''
+    'rem ---- retorna sucesso se a porta %1 estiver escutando'
+    ':porta'
+    'netstat -an | findstr /r /c:":%1 .*LISTENING" >nul'
+    'exit /b %errorlevel%'
+)
+[IO.File]::WriteAllText($starter, (($batLines -join "`r`n") + "`r`n"), (New-Object Text.ASCIIEncoding))
+Remove-Item (Join-Path $HotelDir 'iniciar-hotel.ps1') -ErrorAction SilentlyContinue
+
+# atalho na área de trabalho
+try {
+    $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Iniciar Hotel.lnk'
+    $ws = New-Object -ComObject WScript.Shell
+    $sc = $ws.CreateShortcut($lnk)
+    $sc.TargetPath = $starter
+    $sc.WorkingDirectory = $HotelDir
+    $sc.IconLocation = 'shell32.dll,137'
+    $sc.Save()
+    Ok "Atalho 'Iniciar Hotel' criado na área de trabalho"
+} catch { Warn 'Não consegui criar o atalho na área de trabalho.' }
 Ok $starter
 
 Write-Host ''
 Write-Host '  Instalação concluída!' -ForegroundColor Green
-Write-Host "  1. Para ligar o hotel:  $starter"
+Write-Host "  1. Para ligar o hotel:  atalho 'Iniciar Hotel' na área de trabalho ($starter)"
 Write-Host "  2. Crie sua conta em    $Site  (sempre localhost, nunca 127.0.0.1)"
 Write-Host "  3. Vire administrador:  $RunCmd -SetAdmin SeuNick"
 Write-Host ''
