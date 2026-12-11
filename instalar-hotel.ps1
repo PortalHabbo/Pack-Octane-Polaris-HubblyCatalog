@@ -4,14 +4,14 @@
   o MariaDB é instalado direto como serviço do Windows.
 
   Como usar (PowerShell 7 como administrador), direto da internet:
-      irm https://raw.githubusercontent.com/PortalHabbo/Octane-Installer/main/instalar-hotel.ps1 | iex
+      irm https://raw.githubusercontent.com/PortalHabbo/Pack-Octane-Polaris-HubblyCatalog/refs/heads/main/instalar-hotel.ps1 | iex
 
   Ou baixando o arquivo:
       Set-ExecutionPolicy -Scope Process Bypass
       .\instalar-hotel.ps1
 
   Depois de criar sua conta no site (com parâmetros, use o scriptblock):
-      & ([scriptblock]::Create((irm https://raw.githubusercontent.com/PortalHabbo/Octane-Installer/main/instalar-hotel.ps1))) -SetAdmin SeuNick
+      & ([scriptblock]::Create((irm https://raw.githubusercontent.com/PortalHabbo/Pack-Octane-Polaris-HubblyCatalog/refs/heads/main/instalar-hotel.ps1))) -SetAdmin SeuNick
 
   Pode rodar de novo quando quiser: o que já foi feito é pulado.
   As senhas geradas ficam em C:\Hotel\credenciais.json (só administradores leem).
@@ -44,7 +44,8 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference    = 'SilentlyContinue'
 $env:COREPACK_ENABLE_DOWNLOAD_PROMPT = '0'
 
-$ScriptUrl = 'https://raw.githubusercontent.com/PortalHabbo/Octane-Installer/main/instalar-hotel.ps1'
+$PackRepo  = 'https://github.com/PortalHabbo/Pack-Octane-Polaris-HubblyCatalog.git'
+$ScriptUrl = 'https://raw.githubusercontent.com/PortalHabbo/Pack-Octane-Polaris-HubblyCatalog/refs/heads/main/instalar-hotel.ps1'
 if ($PSCommandPath) { $RunCmd = ".\$(Split-Path $PSCommandPath -Leaf)" }
 else                { $RunCmd = "& ([scriptblock]::Create((irm $ScriptUrl)))" }
 $Site      = "http://localhost:$CmsPort"
@@ -125,13 +126,9 @@ function J([string]$s) { return '"' + ($s -replace '\\', '\\' -replace '"', '\"'
 
 # ---------------------------------------------------------------- banner
 $Banner = @'
-█▀▀▀▀▀▀▀▀▄   ▄▀▀▀▀▀▀▀▄  █▀▀▀▀▀▀▀▀▄  █▀▀▀▀▀▀▀▀▀█  ▄▀▀▀▀▀▀▀▄  █▀▀█        █▀▀█   █▀▀█  ▄▀▀▀▀▀▀▀▄  █▀▀▀▀▀▀▀▀▄  █▀▀▀▀▀▀▀▀▄   ▄▀▀▀▀▀▀▀▄       █▀▀▀▄ ▄▀▀▀█  ▄▀▀▀▀▀▀▀▀█
-█  ▄▄▄▄   █ █   ▄▄▄   █ █  ▄▄▄▄   █ █▄▄▄██▄▄▄▄█ █   ▄▄▄   █ █  █        █  █   ████ █   ▄▄▄   █ █  ▄▄▄▄   █ █  ▄▄▄▄   █ █   ▄▄▄   █      █    ▀    █ █  █▄▄▄▄▄▄█
-█  █▄▄▄▀  █ █  █   █  █ █  █▄▄▄▀  █    █  █     █  █   █  █ █  █        █  █▄▄▄████ █  █   █  █ █  █▄▄▄▀  █ █  █▄▄▄▀  █ █  █   █  █      █  █▄ ▄█  █ █  █▄▄▄▄▄  
-▀        ▄  ▀  ▀   ▄  ▄ ▀        ▄     ▀  █     ▀  ▀▄▄▄█  ▄ ▀  ▀        ▀       ██▄ ▀  ▀▄▄▄█  ▄ ▀        ▄  ▀        ▄  ▀  ▀   ▄  ▄      ▀  █ ▀ █  ▄ ▀       █  
-█  █▀▀▀▀▀   █  █   █  █ █  █▀▀▀▄  █    █  █     █         █ █  █        █  █▀▀▀████ █         █ █  █▀▀▀▄  █ █  █▀▀▀▄  █ █  █   █  █      █  █   █  █ █  █▀▀▀▀▀  
-█  █        █   ▀▀▀   █ █  █   █  █    █  █     █  █▀▀▀█  █ █  █▀▀▀▀▀▀█ █  █   ████ █  █▀▀▀█  █ █  ▀▀▀▀   █ █  ▀▀▀▀   █ █   ▀▀▀   █ █▀▀█ █  █   █  █ █  █▀▀▀▀▀▀█
-█▄▄█         ▀▄▄▄▄▄▄▄▀  █▄▄█   █▄▄█    █▄▄█     █▄▄█   █▄▄█  ▀▄▄▄▄▄▄▄▄█ █▄▄█   ▄▄▄█ █▄▄█   █▄▄█ █▄▄▄▄▄▄▄▄▀  █▄▄▄▄▄▄▄▄▀   ▀▄▄▄▄▄▄▄▀  █▄▄█ █▄▄█   █▄▄█  ▀▄▄▄▄▄▄▄▄█
+ __   __   __  ___                      __   __   __  
+|__) /  \ |__)  |   /\  |    |__|  /\  |__) |__) /  \ 
+|    \__/ |  \  |  /~~\ |___ |  | /~~\ |__) |__) \__/
 '@
 function Show-Banner {
     try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
@@ -536,20 +533,53 @@ foreach ($f in 'furniture', 'figure', 'pet', 'icons') {
 }
 Copy-Tree (Join-Path $PolarisRepo 'Assets\badgeparts') (Join-Path $HotelFiles 'badgeparts')
 Copy-Tree (Join-Path $PolarisRepo 'Assets\images')     (Join-Path $HotelFiles 'images')
+
+# Arquivos extras do pack PortalHabbo (GitHub): a pasta hotel-files do repo vai por cima da do hotel
+$PackDir = Join-Path $HotelDir 'Pack-PortalHabbo'
+try {
+    if (Test-Path (Join-Path $PackDir '.git')) {
+        Run 'git' @('pull', '--ff-only', '-q') $PackDir
+    } else {
+        Run 'git' @('clone', '--depth', '1', '-q', $PackRepo, $PackDir)
+    }
+    if (Test-Path (Join-Path $PackDir 'hotel-files')) { Copy-Tree (Join-Path $PackDir 'hotel-files') $HotelFiles }
+    # arquivos .json soltos na raiz do repo também vão para a raiz da hotel-files
+    Get-ChildItem $PackDir -Filter '*.json' -File | ForEach-Object { Copy-Item $_.FullName $HotelFiles -Force }
+    Ok 'Arquivos extras do pack PortalHabbo copiados'
+} catch {
+    Warn "Não consegui baixar os extras do GitHub ($PackRepo). Seguindo sem eles."
+}
 $uiTexts = Join-Path $HotelFiles 'config\UITexts.jsonc'
 if (-not (Test-Path $uiTexts)) { Copy-Item (Join-Path $HotelDir 'Octane\public\configuration\UITexts_en.jsonc.example') $uiTexts }
 
-function Find-Json([string]$pattern, [string]$label) {
+# Procura o JSON na raiz da hotel-files e, se não achar, nas subpastas. Devolve o caminho relativo (com /).
+function Find-Json([string]$pattern, [string]$label, [switch]$Optional) {
     $f = Get-ChildItem $HotelFiles -Filter $pattern -File | Select-Object -First 1
-    if (-not $f) { Fail "Não achei o $label ($pattern) na raiz de $HotelFiles." }
-    return $f.Name
+    if (-not $f) {
+        $f = Get-ChildItem $HotelFiles -Filter $pattern -File -Recurse -ErrorAction SilentlyContinue |
+             Where-Object { $_.FullName -notmatch '\\(bundled|furniture|figure|pet|icons|node_modules)\\' } |
+             Sort-Object { $_.FullName.Length } | Select-Object -First 1
+    }
+    if (-not $f) {
+        if ($Optional) { return $null }
+        Fail "Não achei o $label ($pattern) em $HotelFiles."
+    }
+    return (Fwd $f.FullName.Substring($HotelFiles.Length).TrimStart('\'))
 }
-$FurniJson   = Find-Json '*Furni*.json'   'furnidata'
-$ProductJson = Find-Json '*Product*.json' 'productdata'
+$FurniJson   = Find-Json '*Furni*.json'      'furnidata'
+$ProductJson = Find-Json '*Product*.json'    'productdata'
 $FigDataJson = Find-Json '*FigureData*.json' 'figuredata'
 $FigMapJson  = Find-Json '*FigureMap*.json'  'figuremap'
-$ActionsJson = Find-Json '*Actions*.json' 'HabboAvatarActions'
-Ok "furnidata: $FurniJson | productdata: $ProductJson"
+$ActionsJson = Find-Json '*Actions*.json'    'HabboAvatarActions' -Optional
+if (-not $ActionsJson) {
+    # o pack não traz; o Octane CMS tem o mesmo arquivo (formato Nitro) no gerador de avatares
+    $cmsActions = Join-Path $CmsDir 'src\lib\server\imager\data\actions.json'
+    if (-not (Test-Path $cmsActions)) { Fail "Não achei o HabboAvatarActions.json no pack nem no CMS ($cmsActions)." }
+    Copy-Item $cmsActions (Join-Path $HotelFiles 'HabboAvatarActions.json') -Force
+    $ActionsJson = 'HabboAvatarActions.json'
+    Info 'HabboAvatarActions.json copiado do Octane CMS (o pack não traz)'
+}
+Ok "furnidata: $FurniJson | productdata: $ProductJson | figuredata: $FigDataJson | figuremap: $FigMapJson | actions: $ActionsJson"
 
 $furniPath = Fwd (Join-Path $HotelFiles $FurniJson)
 $badgePath = Fwd (Join-Path $HotelFiles 'badgeparts')
