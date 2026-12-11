@@ -3,7 +3,7 @@
   Para Windows 10/11, hotel local em http://localhost:8080. Não precisa de Laragon:
   o MariaDB é instalado direto como serviço do Windows.
 
-  Como usar (PowerShell 7 como administrador), direto da internet:
+  Como usar (PowerShell como administrador - o do Windows ou o 7), direto da internet:
       irm https://raw.githubusercontent.com/PortalHabbo/Pack-Octane-Polaris-HubblyCatalog/refs/heads/main/instalar-hotel.ps1 | iex
 
   Ou baixando o arquivo:
@@ -42,6 +42,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference    = 'SilentlyContinue'
+# PowerShell 5 (Windows PowerShell) às vezes não usa TLS 1.2 sozinho, e GitHub/MariaDB exigem
+try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
 $env:COREPACK_ENABLE_DOWNLOAD_PROMPT = '0'
 
 $PackRepo  = 'https://github.com/PortalHabbo/Pack-Octane-Polaris-HubblyCatalog.git'
@@ -449,8 +451,22 @@ if (-not (Test-Path $CatalogDir)) {
     New-Item -ItemType Directory -Force -Path $dlDir | Out-Null
     $pack = Join-Path $dlDir 'catalogo-hubbly.zip'
     if (Test-Path $pack) {
-        Info 'Pack do catálogo já baixado antes, usando o arquivo existente'
-    } else {
+        # confere se o zip está inteiro (abre o índice do zip); se estiver corrompido, baixa de novo
+        $zipOk = $false
+        try {
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            $z = [IO.Compression.ZipFile]::OpenRead($pack)
+            $zipOk = ($z.Entries.Count -gt 0)
+            $z.Dispose()
+        } catch { $zipOk = $false }
+        if ($zipOk) {
+            Info ("Usando o pack que já está em downloads ({0:N0} MB)" -f ((Get-Item $pack).Length / 1MB))
+        } else {
+            Warn 'O zip em downloads está incompleto ou corrompido. Vou baixar de novo.'
+            Remove-Item $pack -Force
+        }
+    }
+    if (-not (Test-Path $pack)) {
         Info 'Baixando o catálogo (pode demorar, o pack é grande)...'
         $part = "$pack.part"
         Get-DriveFile $CatalogUrl $part
