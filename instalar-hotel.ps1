@@ -228,6 +228,7 @@ Start-Transcript -Path $LogFile -Append | Out-Null
 
 try {
 Show-Banner
+try { Start-Process 'https://portalhabbo.me' } catch {}
 Write-Host "  Hotel: $HotelDir   Site: $CmsDir   Log: $LogFile" -ForegroundColor DarkGray
 
 # ---------------------------------------------------------------- 1. programas
