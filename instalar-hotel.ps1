@@ -684,6 +684,15 @@ if (Test-Path (Join-Path $HotelFiles 'images\wallet\105.png')) {
 
 Set-JsoncValue (Join-Path $cfgDir 'config\features.jsonc') 'habbicons.asset.root' (J '/client/nitro/habbicons')
 
+# pets do catálogo Hubbly (tipos customizados) - vem do repositório do pack
+$petsJson = Join-Path $HotelDir 'Pack-PortalHabbo\client-config\pets.json'
+if (Test-Path $petsJson) {
+    Copy-Item $petsJson (Join-Path $cfgDir 'pets.json') -Force
+    Ok 'pets.json do catálogo Hubbly aplicado'
+} else {
+    Warn 'pets.json do pack não encontrado; os pets customizados podem aparecer errados.'
+}
+
 Run 'yarn.cmd' @('build') $oct
 New-Item -ItemType Directory -Force -Path $ClientDir | Out-Null
 & robocopy (Join-Path $oct 'dist') $ClientDir /MIR /NFL /NDL /NJH /NJS /NP | Out-Null

@@ -140,7 +140,8 @@ Use só se precisar mudar algo. Exemplo:
 
 ## Arquivos extras
 
-A pasta [`hotel-files`](hotel-files) deste repositório é copiada por cima da `hotel-files` do hotel durante a instalação. Ela traz os arquivos que faltam no catálogo, como `HabboAvatarActions.json` e as imagens do Habbo Stories.
+- A pasta [`hotel-files`](hotel-files) deste repositório é copiada por cima da `hotel-files` do hotel durante a instalação. Ela traz os arquivos que faltam no catálogo, como `HabboAvatarActions.json` e as imagens do Habbo Stories.
+- O arquivo [`client-config/pets.json`](client-config/pets.json) é copiado para a configuração do client Octane antes da compilação. Ele liga cada tipo de pet do catálogo Hubbly (incluindo os customizados) ao arquivo `.nitro` certo.
 
 ## Projetos usados
 
