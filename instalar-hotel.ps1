@@ -1,4 +1,4 @@
-﻿<#
+<#
   instalar-hotel.ps1 - Instalador do pack PortalHabbo (Polaris + Octane + Octane CMS + catálogo Hubbly)
   Para Windows 10/11, hotel local em http://localhost:8080. Não precisa de Laragon:
   o MariaDB é instalado direto como serviço do Windows.
